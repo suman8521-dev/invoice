@@ -1,0 +1,222 @@
+volumes:
+  traefik-letsencrypt:
+  jenkins_home:
+services:
+  traefik:
+    container_name: traefik
+    image: traefik:v3.1.5
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.traefik.rule=Host(`traefik.koderpoint.in`)
+      - traefik.http.routers.traefik.tls=true
+      - traefik.http.routers.traefik.tls.certresolver=le
+      - traefik.http.routers.traefik.service=api@internal
+     # - --providers.docker.network=my_network
+     # - traefik.http.services.api.loadbalancer.server.port=8080
+     # - traefik.http.routers.traefik.middlewares=authentik@file
+      #koderpoint.in cert
+      - traefik.http.routers.traefik.tls.domains[0].main=koderpoint.in
+      - traefik.http.routers.traefik.tls.domains[0].sans=*.koderpoint.in
+    environment:
+      AWS_ACCESS_KEY_ID: ''
+      AWS_SECRET_ACCESS_KEY: ''
+      AWS_DEFAULT_REGION: ''
+      AWS_HOSTED_ZONE_ID: ''
+    ports:
+      - "80:80"       # HTTP traffic
+      - "443:443"     # HTTPS traffic
+#      - "8080:8080"   # Traefik dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro  # Allows Traefik to communicate with Docker API
+      - traefik-letsencrypt:/letsencrypt
+      - ../docker/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      #- ../docker/traefik/file-provider.yml:/dynamic/conf/traefik/file-provider.yml
+    networks:
+      - my_network
+    #restart: unless-stopped
+    #JENKINS CONFIG
+  jenkins:
+    container_name: jenkins
+    image: "jenkins/jenkins:lts"  # Official Jenkins LTS image
+    expose:
+      - "8080"      # Port for Jenkins UI
+      - "50000"     # Port for Jenkins agents communication
+    volumes:
+     - jenkins_home:/var/jenkins_home  # Persist Jenkins data (correct volume name)
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.jenkins.rule=Host(`jenkins.koderpoint.in`)  # Traefik rule for Jenkins
+      - traefik.http.routers.jenkins.tls=true    # Enable TLS for the Jenkins route
+      - traefik.http.routers.jenkins.tls.certresolver=le # Use Let's Encrypt cert resolver
+      - traefik.http.middlewares.grafana-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.grafana.middlewares=grafana-ipwhitelist
+    networks:
+      - my_network  # Ensure the network is defined
+
+
+  prometheus:
+    container_name: prometheus
+    image: prom/prometheus
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.prometheus.rule=Host(`prometheus.koderpoint.in`)
+      - traefik.http.routers.prometheus.tls=true
+      - traefik.http.routers.prometheus.tls.certresolver=le
+      - traefik.http.middlewares.prometheus-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.prometheus.middlewares=prometheus-ipwhitelist
+    volumes:
+      - ../docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --enable-feature=exemplar-storage
+      - --web.enable-remote-write-receiver
+    #restart: unless-stopped
+    networks:
+     - my_network
+
+    ports:
+      - '9090:9090'
+    depends_on:
+      - collector
+
+  grafana:
+    container_name: grafana
+    image: grafana/grafana
+    labels:
+      - traefik.enable=true
+#      - traefik.http.routers.grafana.rule=Host(`grafana.localhost`) || Host(`127.0.0.1`) || Host(`localhost`) ||  Host(`invoice.koderpoint.in`)
+#      - traefik.http.routers.grafana.entryPoints=web
+#      - traefik.http.services.grafana.loadbalancer.server.scheme=http
+
+      - traefik.http.routers.grafana.rule=Host(`grafana.koderpoint.in`)
+      - traefik.http.routers.grafana.tls=true
+      - traefik.http.routers.grafana.tls.certresolver=le
+      - traefik.http.middlewares.grafana-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.grafana.middlewares=grafana-ipwhitelist
+    volumes:
+      - ../docker/grafana/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
+    #restart: unless-stopped
+    networks:
+      - my_network
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+      - jaeger-all-in-one
+      - zipkin-all-in-one
+
+  loki:
+    container_name: loki
+    image: grafana/loki:latest
+    labels:
+      - traefik.enable=true
+#      - traefik.http.routers.loki.rule=Host(`loki.localhost`) || Host(`127.0.0.1`) || Host(`localhost`) ||  Host(`invoice.koderpoint.in`)
+#      - traefik.http.routers.loki.entryPoints=web
+#      - traefik.http.services.loki.loadbalancer.server.scheme=http
+
+
+      - traefik.http.routers.loki.rule=Host(`loki.koderpoint.in`)
+      - traefik.http.routers.loki.tls=true
+      - traefik.http.routers.loki.tls.certresolver=le
+      - traefik.http.middlewares.loki-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.loki.middlewares=loki-ipwhitelist
+    command: -config.file=/etc/loki/local-config.yaml
+    #restart: unless-stopped
+    networks:
+      - my_network
+
+    ports:
+      - "3100"
+
+  jaeger-all-in-one:
+    container_name: jaeger
+    image: jaegertracing/all-in-one:latest
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.jaeger-all-in-one.rule=Host(`jaeger-all-in-one.koderpoint.in`)
+      - traefik.http.routers.jaeger-all-in-one.tls=true
+      - traefik.http.routers.jaeger-all-in-one.tls.certresolver=le
+      - traefik.http.middlewares.jaeger-all-in-one-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.jaeger-all-in-one.middlewares=jaeger-all-in-one-ipwhitelist
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    #restart: unless-stopped
+    networks:
+      - my_network
+
+    ports:
+      - "16686:16686"
+      - "4317"
+
+  zipkin-all-in-one:
+    container_name: zipkin
+    image: openzipkin/zipkin:latest
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.zipkin-all-in-one.rule=Host(`zipkin-all-in-one.koderpoint.in`)
+      - traefik.http.routers.zipkin-all-in-one.tls=true
+      - traefik.http.routers.zipkin-all-in-one.tls.certresolver=le
+      - traefik.http.middlewares.zipkin-all-in-one-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.zipkin-all-in-one.middlewares=zipkin-all-in-one-ipwhitelist
+    #restart: unless-stopped
+    networks:
+      - my_network
+    ports:
+      - "9411:9411"
+
+  tempo:
+    container_name: tempo
+    image: grafana/tempo:latest
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.tempo.rule=Host(`tempo.koderpoint.in`)
+      - traefik.http.routers.tempo.tls=true
+      - traefik.http.routers.tempo.tls.certresolver=le
+      - traefik.http.middlewares.tempo-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.tempo.middlewares=tempo-ipwhitelist
+    command: [ "-config.file=/etc/tempo.yml" ]
+    volumes:
+      - ../docker/tempo/tempo.yml:/etc/tempo.yml
+    #restart: unless-stopped
+    networks:
+      - my_network
+    ports:
+      - "4317"  # otlp grpc
+      - "3200"  # tempo as grafana datasource
+
+  collector:
+    container_name: collector
+    image: otel/opentelemetry-collector-contrib:0.91.0
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.collector.rule=Host(`collector.koderpoint.in`)
+      - traefik.http.routers.collector.tls=true
+      - traefik.http.routers.collector.tls.certresolver=le
+      - traefik.http.middlewares.collector-ipwhitelist.ipWhiteList.sourcerange=3.110.32.203/32
+      - traefik.http.routers.collector.middlewares=collector-ipwhitelist
+    command:
+      - --config=/etc/otelcol-contrib/otel-collector.yml
+    volumes:
+      - ../docker/collector/otel-collector.yml:/etc/otelcol-contrib/otel-collector.yml
+    #restart: unless-stopped
+    networks:
+      - my_network
+    ports:
+      - "4317:4317" # OTLP gRPC receiver
+      - "8889" # promethious exporter metrices
+    depends_on:
+      - loki
+      - tempo
+      - jaeger-all-in-one
+      - zipkin-all-in-one
+networks:
+  my_network:
+   name: my_network
+   driver: bridge
+
+
+
+
+

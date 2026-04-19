@@ -1,0 +1,59 @@
+http:
+  routers:
+    invoice-http-router:
+      tls: true
+      service: invoice
+      rule: "Host(`invoice.koderpoint.in`)"  # This rule routes traffic to this service when the domain is invoice.koderpoint.in
+
+    observability-http-router:
+      tls: true
+      service: observability
+      rule: "Host(`observability.koderpoint.in`)"  # This rule routes traffic to this service when the domain is observability.koderpoint.in
+
+  services:
+    invoice:
+      loadBalancer:
+        servers:
+          - url: "http://13.127.107.52:8082"  # The backend service URL for the invoice service
+
+    observability:
+      loadBalancer:
+        servers:
+          - url: "http://13.127.107.52:8088"  # The backend service URL for the observability service
+
+tcp:
+  routers:
+    invoice-tcp-router:
+      tls: true
+      service: invoice-tcp
+      rule: "HostSNI(`invoice.koderpoint.in`)"  # This rule matches incoming TLS connections based on the SNI value
+
+    observability-tcp-router:
+      tls: true
+      service: observability-tcp
+      rule: "HostSNI(`observability.koderpoint.in`)"  # This rule matches incoming TLS connections based on the SNI value
+
+
+  services:
+    invoice-tcp:
+      loadBalancer:
+        servers:
+          - address: 13.127.107.52:8082  # The backend service address for the invoice service over TCP
+
+    observability-tcp:
+      loadBalancer:
+        servers:
+          - address: 13.127.107.52:8088  # The backend service address for the invoice service over TCP
+#udp:
+#  routers:
+#    invoice-udp-router:
+#      entrypoints:
+#        - invoice-udp  # Specify the entry point for UDP traffic (e.g., the port for UDP traffic)
+#      service: invoice-udp
+#
+#  services:
+#    invoice-udp:
+#      loadBalancer:
+#        servers:
+#          - address: 13.127.107.52:8082  # The backend service address for the invoice service over UDP (if applicable)
+

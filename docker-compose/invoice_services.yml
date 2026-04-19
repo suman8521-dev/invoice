@@ -1,0 +1,42 @@
+services:
+  invoice:
+    image: suman8521/invoice:V03
+    environment:
+      OTEL_SERVICE_NAME: "invoice"
+      OTEL_RESOURCE_ATTRIBUTES: "service=invoice,env=dev"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector:4317"
+      # Logs are disabled by default
+      OTEL_LOGS_EXPORTER: "otlp"
+
+    deploy:
+      replicas: 2  # Run 2 instances of the invoice service
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 10s
+
+    #restart: unless-stopped
+    networks:
+      - my_network
+
+    labels:
+      - traefik.enable=true
+#      - traefik.http.routers.invoice.rule=Host(`127.0.0.1`) # Adjust with your domain
+#      - traefik.http.services.invoice.loadbalancer.server.port=8082 # Internal app port
+#      - traefik.http.routers.invoice.rule=Host(`invoice.localhost`) || Host(`127.0.0.1`) || Host(`localhost`) ||  Host(`invoice.koderpoint.in`)
+#      - traefik.http.routers.invoice.entryPoints=web
+#      - traefik.http.services.invoice.loadbalancer.server.scheme=http
+#      - traefik.http.services.invoice.loadbalancer.server.port=8082
+
+      - traefik.http.routers.invoice.rule=Host(`invoice.koderpoint.in`)
+      - traefik.http.routers.invoice.entryPoints=websecure
+      - traefik.http.services.invoice.loadbalancer.server.scheme=https
+      - traefik.http.routers.invoice.tls.certresolver=le
+      - traefik.http.services.invoice.loadbalancer.server.port=8082
+
+networks:
+  my_network:
+    name: my_network
+    external: true
+

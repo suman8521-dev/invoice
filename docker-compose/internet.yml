@@ -1,0 +1,35 @@
+services:
+  websocket:
+    image: suman8521/websocket:V03
+    environment:
+      OTEL_SERVICE_NAME: "websocket"
+      OTEL_RESOURCE_ATTRIBUTES: "service=websocket,env=dev"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector:4317"
+      # Logs are disabled by default
+      OTEL_LOGS_EXPORTER: "otlp"
+
+    deploy:
+      replicas: 2  # Run 2 instances of the websocket service
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 10s
+
+    #restart: unless-stopped
+    networks:
+      - my_network
+
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.websocket.rule=Host(`websocket.koderpoint.in`)
+      - traefik.http.routers.websocket.entryPoints=websecure
+      - traefik.http.services.websocket.loadbalancer.server.scheme=wss
+      - traefik.http.routers.websocket.tls.certresolver=le
+      - traefik.http.services.websocket.loadbalancer.server.port=8089
+
+networks:
+  my_network:
+    name: my_network
+    external: true
+

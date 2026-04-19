@@ -1,0 +1,81 @@
+         ######################OPEN TELEMETRY###########################################
+first add opentelemetry zar file with command
+
+1.add the zar file or download
+2. run application using telemetry ( java -javaagent:opentelemetry-javaagent.jar -jar build/libs/app.jar)
+3.
+java -javaagent:opentelemetry-javaagent.jar -Dotel.traces.exporter=logging -Dotel.metrics.exporter=logging -Dotel.logs.exporter=logging  -jar build/libs/app.jar
+
+
+    ###########################Push you image on docker hub step ##############################
+
+    using jib
+1.
+ (from {
+        image = 'openjdk:17-alpine'  // Base image for your application (this is just an example)
+    }
+
+
+to {
+		image = 'suman8521/invoice:V01' // Docker Hub repo
+	})
+
+2. docker login
+
+3. ./gradlew jibDockerBuild
+
+4. ./gradlew jib
+
+
+    #######################EC2################################
+
+    1. CREATE THE INSTANECE (BACKENDAPPLICATION)
+
+
+
+     #####################deployment########################
+
+create instance and connect ssh with gitbash
+
+instal docker with ubantu command
+
+# Add Docker's official GPG key:
+1. sudo apt-get update
+
+2. sudo apt-get install ca-certificates curl
+
+3. sudo install -m 0755 -d /etc/apt/keyrings
+
+4. sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+
+5. sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Add the repository to Apt sources:
+6.
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+ 7. sudo apt-get update
+
+ 8. sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+ 9. check docker successfully installed or not
+ #sudo docker run hello-world
+ #sudo docker image ls
+ #sudo docker ps
+
+
+ ###### custom image pulling with own hub#################
+
+ #  sudo docker pull suman8521/observability:V01
+ #  sudo docker image ls
+ #  sudo docker run --rm -d -p 80:8088  be9503f7167c
+
+ here access own api with server
+ # http://3.111.39.66/api/v1/
+
+
+
+
